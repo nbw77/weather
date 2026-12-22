@@ -63,7 +63,30 @@ input::placeholder{color:var(--mute)}
 .big{font-size:clamp(84px,20vw,128px);line-height:.9;font-weight:800;letter-spacing:-.03em;margin:0}
 .cond{font-size:clamp(20px,4vw,26px);font-weight:500;margin:6px 0 0;font-family:"Red Hat Display",sans-serif}
 .facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 0;color:var(--mute)}
-#sun{margin-top:6px}#sun:empty{display:none}
+#sun,#tides{margin-top:6px}#sun:empty,#tides:empty{display:none}
+#tides>span:first-child{color:var(--ink);font-weight:700}
+.hours .gu{font-size:12px;color:var(--warn);font-weight:700}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.figs div{background:var(--panel2);border-radius:10px;padding:10px 12px}
+.figs small{display:block;color:var(--mute);font-size:13px}
+.figs b{font:700 24px/1.2 "Red Hat Display",sans-serif}
+.ybars{display:flex;align-items:flex-end;gap:2px;height:90px;margin-top:12px}
+.ybars i{flex:1;border-radius:3px 3px 0 0}
+.yaxis{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:4px}
+.xlink{margin:12px 0 0}
+.prod h3,#fireBody h3{font:700 17px/1.3 "Red Hat Display",sans-serif;margin:18px 0 8px}
+.prod dl{display:grid;grid-template-columns:minmax(7em,max-content) minmax(0,1fr);gap:4px 14px;margin:0 0 8px}
+.prod dt{color:var(--mute)}
+.prod dd{margin:0}
+.prod .sub{font-size:14px}.prod dt.sub{padding-left:12px}
+.prod p,#fireBody .txt p{margin:0 0 10px;max-width:68ch}
+.zones{color:var(--mute);font-size:14px;margin:0 0 10px}
+.pill{display:inline-block;background:#3a2610;border:1px solid var(--warn);border-radius:8px;padding:3px 10px;margin:0 6px 6px 0;font-size:14px}
+.swell{border-collapse:collapse;width:100%;font-size:15px}
+.swell th{text-align:left;color:var(--mute);font-weight:500;font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.swell td{padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.swell small{color:var(--mute)}
+.dd em{color:var(--teal);font-style:normal}
 .facts b{color:var(--ink);font-weight:700}
 .rain{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:var(--panel);display:flex;gap:10px;align-items:center}
 .rain i{width:10px;height:10px;border-radius:50%;background:var(--teal);flex:none}
@@ -166,6 +189,7 @@ footer{margin-top:24px;color:var(--mute);font-size:13px}
       <p class="cond" id="cond">Loading…</p>
       <div class="facts" id="facts"></div>
       <div class="facts" id="sun"></div>
+      <div class="facts" id="tides"></div>
       <p class="rain" id="rain" hidden><i></i><span></span></p>
       <p class="stamp" id="stamp"></p>
     </div>
@@ -180,15 +204,18 @@ footer{margin-top:24px;color:var(--mute);font-size:13px}
   <section class="deep">
     <details class="sec" id="secHourly"><summary><h2>Hourly</h2><small>next 48 hours</small></summary><div class="inner"><ol class="hours" id="hours48"></ol></div></details>
     <details class="sec" id="secDaily"><summary><h2>7-day</h2><small id="dailyNote"></small></summary><div class="inner"><div class="days" id="days"></div></div></details>
+    <details class="sec" id="secYday"><summary><h2>Yesterday</h2><small id="ydayNote"></small></summary><div class="inner" id="ydayBody"><p class="skel">Loading…</p></div></details>
     <details class="sec" id="secRadar"><summary><h2>Radar map</h2><small>last hour</small></summary><div class="inner">
       <div class="mapbar"><button class="btn" id="play" type="button">Pause</button><span id="frameLabel">Now</span></div>
       <div id="map"></div>
       <p class="stamp">NWS radar mosaic (base reflectivity) from NOAA, lower 48 states only. Base map: Esri, HERE, Garmin, © OpenStreetMap contributors.</p>
     </div></details>
     <details class="sec afd" id="secAfd"><summary><h2>Forecast discussion</h2><small id="afdHead"></small></summary><div class="inner" id="afdBody"><p class="skel">Loading…</p></div></details>
+    <details class="sec" id="secSurf" hidden><summary><h2>Surf and swell</h2><small id="surfNote"></small></summary><div class="inner" id="surfBody"></div></details>
+    <details class="sec" id="secFire" hidden><summary><h2>Fire weather</h2><small id="fireNote"></small></summary><div class="inner" id="fireBody"></div></details>
   </section>
 
-  <footer>Forecasts, alerts, radar loop and discussion from the National Weather Service (api.weather.gov). Place search by Open-Meteo.</footer>
+  <footer>Forecasts, alerts, observations, radar and forecaster text from the National Weather Service (api.weather.gov). Tide predictions from NOAA Tides &amp; Currents. Place search by Open-Meteo.</footer>
 </main>
 
 <section class="wrap" id="empty" hidden>
@@ -350,12 +377,13 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- main load ---------- */
 async function load(place) {
   const g = ++S.gen;
-  S.place = place; S.hourly = S.daily = S.obs = null;
+  S.place = place; S.hourly = S.daily = S.obs = S.grid = S.dailyRaw = S.tides = S.yday = S.srf = null;
   $('empty').hidden = true; $('main').hidden = false;
   $('place').textContent = place.name || 'Your location';
   $('temp').textContent = '--'; $('cond').textContent = 'Loading…'; $('facts').innerHTML = ''; $('sun').innerHTML = ''; $('rain').hidden = true; $('stamp').textContent = '';
   $('alerts').innerHTML = ''; $('hours12').innerHTML = ''; $('hours48').innerHTML = ''; $('days').innerHTML = '';
   $('afdBody').innerHTML = '<p class="skel">Loading…</p>'; $('afdHead').textContent = ''; $('dailyNote').textContent = ''; $('rain').querySelector('span').textContent = ''; $('afdLineText').textContent = 'Forecast discussion'; $('afdAgo').textContent = ''; $('afdDot').hidden = true;
+  $('tides').innerHTML = ''; $('ydayBody').innerHTML = '<p class="skel">Loading…</p>'; $('ydayNote').textContent = ''; $('secSurf').hidden = true; $('secFire').hidden = true; $('surfBody').innerHTML = ''; $('fireBody').innerHTML = '';
   drawChips();
 
   const lat = (+place.lat).toFixed(4), lon = (+place.lon).toFixed(4);
@@ -368,6 +396,8 @@ async function load(place) {
   }
   if (g !== S.gen) return;
   S.tz = pt.timeZone; S.office = pt.cwa || pt.gridId; S.radar = pt.radarStation;
+  const zoneId = u => (u || '').split('/').pop();
+  S.county = zoneId(pt.county);
   if (!place.name) {
     const rl = pt.relativeLocation?.properties;
     place.name = rl ? rl.city + ', ' + rl.state : `${lat}, ${lon}`;
@@ -382,7 +412,11 @@ async function load(place) {
   run(() => loadAlerts(lat, lon, g), () => {});
   run(() => loadHourly(pt.forecastHourly, g), e => { $('hours12').innerHTML = `<li style="flex:1 1 auto" class="err">Hourly forecast unavailable (${esc(e.message)})</li>`; });
   run(() => loadDaily(pt.forecast, g), e => { $('days').innerHTML = `<p class="err">7-day forecast unavailable (${esc(e.message)})</p>`; });
-  run(() => loadObs(pt.observationStations, g), () => {});
+  run(() => loadObs(pt.observationStations, g), () => { $('ydayBody').innerHTML = '<p class="err">No weather station data for this spot.</p>'; });
+  run(() => loadGrid(pt.forecastGridData, g), () => {});
+  run(() => loadTides(lat, lon, g), () => {});
+  run(() => loadSurf(S.office, zoneId(pt.forecastZone), g), () => {});
+  run(() => loadFire(S.office, zoneId(pt.fireWeatherZone), g), () => { $('secFire').hidden = true; });
   run(() => loadAFD(S.office, g), e => { $('afdBody').innerHTML = `<p class="err">Discussion unavailable (${esc(e.message)})</p>`; $('afdLineText').textContent = 'Forecast discussion unavailable'; });
 }
 
@@ -397,15 +431,46 @@ async function loadAlerts(lat, lon, g) {
   }).join('');
 }
 
-/* ---------- current conditions ---------- */
+/* ---------- shared helpers ---------- */
+const km = (a, b, c, d) => { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+const clock = t => fmt(t, { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
+const daySuffix = t => { const k = dayKey(t); return k === dayKey(Date.now()) ? '' : k === dayKey(Date.now() + 864e5) ? ' tomorrow' : ' ' + weekday(t); };
+const when = t => { const k = dayKey(t); return hr(t) + (k === dayKey(Date.now()) ? '' : k === dayKey(Date.now() + 864e5) ? ' tomorrow' : ' ' + weekday(t)); };
+const kmhToMph = v => v == null ? 0 : Math.round(v / 1.609);
+const mToFt = v => v == null ? null : Math.round(v * 3.281);
+const inches = mm => { const v = mm / 25.4; return v < 0.1 ? v.toFixed(2) : v.toFixed(1); };
+const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const compass = d => d == null ? '' : COMPASS[Math.round(d / 22.5) % 16];
+const ymd = () => dayKey(Date.now()).split('/').map(Number); // [month, day, year]
+function zonedMidnight(y, m, d) {
+  const guess = Date.UTC(y, m - 1, d);
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: S.tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(guess).map(x => [x.type, x.value]));
+  return guess - (Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute) - guess);
+}
+
+/* grid time series: [{a: start ms, b: end ms, v}] */
+function dur(s) { const m = s.match(/P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/) || []; return ((+m[1] || 0) * 24 + (+m[2] || 0)) * 3600e3 + (+m[3] || 0) * 6e4; }
+function series(prop) { return (prop?.values || []).map(x => { const [s, d] = x.validTime.split('/'); const a = Date.parse(s); return { a, b: a + dur(d), v: x.value }; }); }
+const at = (ser, t) => ser?.find(x => x.a <= t && t < x.b)?.v ?? null;
+function sumOver(ser, t0, t1) { let s = 0; for (const x of ser || []) { const o = Math.min(t1, x.b) - Math.max(t0, x.a); if (o > 0 && x.v != null) s += x.v * o / (x.b - x.a); } return s; }
+function peakOver(ser, t0, t1) { let best = { v: null, t: t0 }; for (const x of ser || []) if (x.b > t0 && x.a < t1 && x.v != null && (best.v == null || x.v > best.v)) best = { v: x.v, t: Math.max(x.a, t0) }; return best; }
+
+/* ---------- current conditions (nearest station that is reporting) ---------- */
 async function loadObs(stationsUrl, g) {
   const st = await getJSON(stationsUrl);
-  const id = st.features?.[0]?.properties?.stationIdentifier;
-  if (!id) return;
-  const o = (await getJSON(`${API}/stations/${id}/observations/latest`)).properties;
-  if (g !== S.gen) return;
-  const fresh = Date.now() - new Date(o.timestamp) < 2 * 3600e3;
-  if (fresh && o.temperature?.value != null) { S.obs = { ...o, station: st.features[0].properties.name }; drawNow(); }
+  const lat = +S.place.lat, lon = +S.place.lon;
+  const list = (st.features || []).map(f => ({ id: f.properties.stationIdentifier, name: f.properties.name, d: (f.geometry ? km(lat, lon, f.geometry.coordinates[1], f.geometry.coordinates[0]) : 9999) + (/^[KPT][A-Z0-9]{3}$/.test(f.properties.stationIdentifier) ? 0 : 25) })).sort((a, b) => a.d - b.d).slice(0, 4);
+  if (!list.length) return;
+  let used = null;
+  for (const s of list) {
+    try {
+      const o = (await getJSON(`${API}/stations/${s.id}/observations/latest`)).properties;
+      if (g !== S.gen) return;
+      if (Date.now() - new Date(o.timestamp) < 2 * 3600e3 && o.temperature?.value != null) { S.obs = { ...o, station: s.name }; used = s; drawNow(); break; }
+    } catch {}
+  }
+  used = used || list[0];
+  loadYesterday(used, g).catch(e => { if (g === S.gen) { $('ydayBody').innerHTML = `<p class="err">Yesterday’s observations unavailable (${esc(e.message)})</p>`; } });
 }
 
 /* ---------- hourly ---------- */
@@ -414,16 +479,21 @@ async function loadHourly(url, g) {
   if (g !== S.gen) return;
   const now = Date.now();
   S.hourly = (d.properties.periods || []).filter(p => new Date(p.endTime) > now);
-  $('hours12').innerHTML = hoursHTML(S.hourly.slice(0, 12));
-  $('hours48').innerHTML = hoursHTML(S.hourly.slice(0, 48));
+  drawHours();
   drawNow();
   drawRain();
 }
+function drawHours() {
+  if (!S.hourly) return;
+  $('hours12').innerHTML = hoursHTML(S.hourly.slice(0, 12));
+  $('hours48').innerHTML = hoursHTML(S.hourly.slice(0, 48));
+}
 function hoursHTML(list) {
   return list.map((p, i) => {
-    const h = hr(p.startTime), pp = pop(p);
+    const h = hr(p.startTime), pp = pop(p), sp = mph(p);
+    const gu = S.grid ? kmhToMph(at(S.grid.windGust, Date.parse(p.startTime))) : 0;
     const lab = i === 0 ? 'Now' : h === '12am' ? `<span class="d">${esc(weekday(p.startTime))}</span>` : esc(h);
-    return `<li><span class="h">${lab}</span><b>${esc(p.temperature)}°</b><span class="bar" title="${pp}% chance of precipitation"><i style="height:${Math.max(pp, 0)}%"></i></span><span class="pp${pp >= 50 ? ' hi' : ''}">${pp}%</span><span class="w">${esc(p.windDirection)} ${mph(p)}</span></li>`;
+    return `<li><span class="h">${lab}</span><b>${esc(p.temperature)}°</b><span class="bar" title="${pp}% chance of precipitation"><i style="height:${Math.max(pp, 0)}%"></i></span><span class="pp${pp >= 50 ? ' hi' : ''}">${pp}%</span><span class="w">${esc(p.windDirection)} ${sp}</span>${gu >= sp + 5 ? `<span class="gu" title="Gusts">g${gu}</span>` : ''}</li>`;
   }).join('');
 }
 
@@ -432,17 +502,23 @@ function drawRain() {
   const el = $('rain'), span = el.querySelector('span');
   const i = h.findIndex(p => pop(p) >= 50);
   let text, dry = false;
-  const when = t => { const today = dayKey(Date.now()) === dayKey(t); return hr(t) + (today ? '' : ' ' + (dayKey(Date.now() + 864e5) === dayKey(t) ? 'tomorrow' : weekday(t))); };
+  const now = Date.now();
+  const q = S.grid ? sumOver(S.grid.quantitativePrecipitation, now, now + 864e5) : 0;
+  const sn = S.grid ? sumOver(S.grid.snowfallAmount, now, now + 864e5) : 0;
   if (i < 0) {
     const mx = Math.max(...h.map(pop));
-    dry = mx < 20;
-    text = dry ? 'Dry for the next 24 hours' : `Low chance of precipitation, ${mx}% at most, in the next 24 hours`;
+    dry = mx < 20 && q / 25.4 < 0.01;
+    text = dry ? 'Dry for the next 24 hours' : `Low chance of precipitation, ${mx}% at most`;
   } else {
     const kind = precipWord(h[i].shortForecast);
     const j = h.findIndex((p, k) => k > i && pop(p) < 30);
     if (i === 0) text = j > 0 ? `${kind} likely now, easing around ${when(h[j].startTime)}` : `${kind} likely through the next 24 hours`;
     else text = `${kind} likely from about ${when(h[i].startTime)}` + (j > 0 ? ` until around ${when(h[j].startTime)}` : '');
   }
+  const amt = [];
+  if (q / 25.4 >= 0.01) amt.push(`about ${inches(q)} in${sn / 25.4 >= 0.1 ? ' of precipitation' : ''}`);
+  if (sn / 25.4 >= 0.1) amt.push(`${inches(sn)} in of snow`);
+  if (amt.length) text += `. Expect ${amt.join(' and ')} in the next 24 hours`;
   span.textContent = text; el.classList.toggle('dry', dry); el.hidden = false;
 }
 
@@ -458,13 +534,23 @@ function drawNow() {
     const feels = cToF(o.windChill?.value ?? o.heatIndex?.value);
     if (feels != null && Math.abs(feels - t) >= 3) facts.push(['Feels like', feels + '°']);
   }
-  if (h0) facts.push(['Wind', `${h0.windDirection} ${h0.windSpeed}`]);
+  if (h0) {
+    facts.push(['Wind', `${h0.windDirection} ${h0.windSpeed}`]);
+    if (S.grid) {
+      const now = Date.now(), sp = mph(h0);
+      const gn = kmhToMph(at(S.grid.windGust, now)), pk = peakOver(S.grid.windGust, now, now + 864e5), pkm = kmhToMph(pk.v);
+      if (gn >= sp + 5 || pkm >= 20) {
+        let v = gn >= sp + 5 ? gn + ' mph' : '';
+        if (pkm >= Math.max(gn, sp) + 5) v += (v ? ', ' : '') + `up to ${pkm} ${v ? '' : 'mph '}around ${when(pk.t)}`;
+        if (v) facts.push(['Gusts', v]);
+      }
+    }
+  }
   if (o && o.relativeHumidity?.value != null) facts.push(['Humidity', Math.round(o.relativeHumidity.value) + '%']);
   if (S.daily) S.daily.slice(0, 2).forEach(p => facts.push([p.name, p.temperature + '°']));
-  const [mo, dd, yy] = dayKey(Date.now()).split('/').map(Number);
+  const [mo, dd, yy] = ymd();
   const sunFacts = [];
   const sun = sunTimes(yy, mo, dd, +S.place.lat, +S.place.lon);
-  const clock = t => fmt(t, { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
   if (sun.rise) {
     const mins = Math.round((sun.set - sun.rise) / 6e4);
     sunFacts.push(['Sunrise', clock(sun.rise)], ['Sunset', clock(sun.set)], ['Daylight', Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm']);
@@ -472,16 +558,58 @@ function drawNow() {
   const row = list => list.map(([k, v]) => `<span>${esc(k)} <b>${esc(v)}</b></span>`).join('');
   $('facts').innerHTML = row(facts);
   $('sun').innerHTML = row(sunFacts);
-  $('stamp').textContent = o ? `Observed ${ago(o.timestamp)} at ${o.station}` : 'From the hourly forecast';
+  drawStamp();
+}
+function drawStamp() {
+  const o = S.obs, bits = [o ? `Observed ${ago(o.timestamp)} at ${o.station}` : 'From the hourly forecast'];
+  if (S.tides?.ev.length) bits.push(`tides for ${S.tides.st.name} (NOAA station ${S.tides.st.id})`);
+  $('stamp').textContent = bits.join(' · ');
+}
+
+/* ---------- forecast grid: gusts, rain and snow amounts, swell ---------- */
+async function loadGrid(url, g) {
+  const d = await getJSON(url);
+  if (g !== S.gen) return;
+  const p = d.properties, G = {};
+  for (const k of ['windGust', 'quantitativePrecipitation', 'snowfallAmount', 'waveHeight', 'wavePeriod', 'primarySwellHeight', 'primarySwellDirection', 'secondarySwellHeight', 'secondarySwellDirection']) G[k] = series(p[k]);
+  S.grid = G;
+  drawHours(); drawNow(); drawRain(); drawDaily(); drawSurf();
+}
+
+/* ---------- tides (NOAA CO-OPS) ---------- */
+let TIDE_LIST = null;
+async function loadTides(lat, lon, g) {
+  const key = 'tide:' + (+lat).toFixed(2) + ',' + (+lon).toFixed(2);
+  let st = store.get(key, null);
+  if (!st) {
+    TIDE_LIST = TIDE_LIST || await fetch('tides.json').then(r => { if (!r.ok) throw new Error('tide list ' + r.status); return r.json(); });
+    let best = null, bd = 1e9;
+    for (const s of TIDE_LIST) { const d = km(+lat, +lon, s[2], s[3]); if (d < bd) { bd = d; best = s; } }
+    st = bd <= 40 ? { id: best[0], name: best[1] } : { none: true };
+    store.set(key, st);
+  }
+  if (g !== S.gen || st.none) return;
+  const b = new Date(Date.now() - 12 * 3600e3).toISOString();
+  const begin = b.slice(0, 10).replace(/-/g, '') + ' ' + b.slice(11, 16);
+  const d = await getJSON(`https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&application=plain_weather_page&station=${encodeURIComponent(st.id)}&begin_date=${encodeURIComponent(begin)}&range=48&datum=MLLW&interval=hilo&units=english&time_zone=gmt&format=json`);
+  if (g !== S.gen) return;
+  const now = Date.now();
+  const ev = (d.predictions || []).map(p => ({ t: Date.parse(p.t.replace(' ', 'T') + ':00Z'), v: +p.v, type: p.type })).filter(e => e.t > now).slice(0, 3);
+  S.tides = { st, ev };
+  $('tides').innerHTML = ev.length ? `<span>Tides</span>` + ev.map(e => `<span>${e.type === 'H' ? 'High' : 'Low'} <b>${esc(clock(e.t) + daySuffix(e.t))}</b> ${esc(e.v.toFixed(1).replace('-', '−'))} ft</span>`).join('') : '';
+  drawStamp();
 }
 
 /* ---------- 7-day ---------- */
 async function loadDaily(url, g) {
   const d = await getJSON(url);
   if (g !== S.gen) return;
-  const per = d.properties.periods || [];
-  S.daily = per;
-  drawNow();
+  S.dailyRaw = d.properties;
+  S.daily = d.properties.periods || [];
+  drawNow(); drawDaily(); drawYesterday();
+}
+function drawDaily() {
+  const per = S.daily; if (!per) return;
   const rows = [];
   for (let i = 0; i < per.length; i++) {
     const p = per[i];
@@ -490,15 +618,178 @@ async function loadDaily(url, g) {
   }
   const temps = per.map(p => p.temperature).filter(v => v != null);
   const lo = Math.min(...temps), hi = Math.max(...temps), span = Math.max(1, hi - lo);
-  $('days').innerHTML = rows.map((r, i) => {
+  const amount = p => { if (!S.grid) return ''; const q = sumOver(S.grid.quantitativePrecipitation, Date.parse(p.startTime), Date.parse(p.endTime)); return q / 25.4 >= 0.01 ? ` <em>Rain amount about ${inches(q)} in.</em>` : ''; };
+  $('days').innerHTML = rows.map(r => {
     const first = r.d || r.n, H = r.d?.temperature, L = r.n?.temperature;
     const a = L ?? H, b = H ?? L;
     const left = (a - lo) / span * 100, width = Math.max(4, (b - a) / span * 100);
     const pp = Math.max(pop(r.d), pop(r.n));
-    const name = r.d ? (i === 0 ? r.d.name : weekday(r.d.startTime) === r.d.name.slice(0, 3) ? r.d.name : r.d.name) : r.n.name;
-    return `<details class="day"><summary><span class="dn">${esc(name)}</span><span class="ds">${esc(first.shortForecast)}</span><span class="dp">${pp >= 10 ? pp + '%' : ''}</span><span class="lo">${L != null ? esc(L) + '°' : ''}</span><span class="rng"><i style="left:${Math.min(left, 96)}%;width:${width}%;background:linear-gradient(90deg,${colorFor(a)},${colorFor(b)})"></i></span><span class="hi">${H != null ? esc(H) + '°' : ''}</span></summary><div class="dd">${[r.d, r.n].filter(Boolean).map(p => `<p><b>${esc(p.name)}.</b> ${esc(p.detailedForecast)}</p>`).join('')}</div></details>`;
+    return `<details class="day"><summary><span class="dn">${esc(first.name)}</span><span class="ds">${esc(first.shortForecast)}</span><span class="dp">${pp >= 10 ? pp + '%' : ''}</span><span class="lo">${L != null ? esc(L) + '°' : ''}</span><span class="rng"><i style="left:${Math.min(left, 96)}%;width:${width}%;background:linear-gradient(90deg,${colorFor(a)},${colorFor(b)})"></i></span><span class="hi">${H != null ? esc(H) + '°' : ''}</span></summary><div class="dd">${[r.d, r.n].filter(Boolean).map(p => `<p><b>${esc(p.name)}.</b> ${esc(p.detailedForecast)}${amount(p)}</p>`).join('')}</div></details>`;
   }).join('');
-  $('dailyNote').textContent = 'issued ' + ago(d.properties.updateTime || d.properties.generatedAt);
+  $('dailyNote').textContent = 'issued ' + ago(S.dailyRaw.updateTime || S.dailyRaw.generatedAt);
+}
+
+/* ---------- yesterday (station observations, midnight to midnight) ---------- */
+async function loadYesterday(st, g) {
+  const [mo, dd, yy] = ymd();
+  const a = zonedMidnight(yy, mo, dd - 1), b = zonedMidnight(yy, mo, dd);
+  const iso = x => new Date(x).toISOString().replace('.000', '');
+  const d = await getJSON(`${API}/stations/${encodeURIComponent(st.id)}/observations?start=${iso(a)}&end=${iso(b)}`);
+  if (g !== S.gen) return;
+  const obs = (d.features || []).map(f => f.properties).filter(p => p.timestamp).map(p => ({ ...p, t: Date.parse(p.timestamp) })).sort((x, y) => x.t - y.t);
+  const vals = k => obs.map(p => p[k]?.value).filter(v => v != null);
+  const temps = vals('temperature');
+  // Hourly precipitation: reports between routine ones carry the running total for that hour, so keep the largest per hour.
+  const buckets = {};
+  // The API often leaves precipitationLastHour empty, so read the METAR remark too: Pxxxx = hundredths of an inch.
+  // Automated stations (AO2) only send a P group when it rained, so their missing hours count as zero.
+  let auto = false;
+  const mins = {}; for (const p of obs) { const m = new Date(p.t).getUTCMinutes(); mins[m] = (mins[m] || 0) + 1; }
+  const routine = +Object.entries(mins).sort((x, y) => y[1] - x[1])[0]?.[0] || 0;
+  for (const p of obs) {
+    const raw = p.rawMessage || '';
+    if (/\bAO2\b/.test(raw)) auto = true;
+    const m = raw.match(/\bRMK\b.*?\sP(\d{4})\b/);
+    const v = m ? +m[1] * 0.254 : p.precipitationLastHour?.value;
+    if (v == null) continue;
+    const k = Math.ceil((p.t - routine * 6e4) / 3600e3); buckets[k] = Math.max(buckets[k] ?? 0, v);
+  }
+  const pv = Object.values(buckets);
+  if (!pv.length && auto) pv.push(0);
+  const hourly = Array.from({ length: 24 }, (_, i) => { const inHour = obs.filter(p => p.t >= a + i * 3600e3 && p.t < a + (i + 1) * 3600e3 && p.temperature?.value != null); return inHour.length ? cToF(inHour[inHour.length - 1].temperature.value) : null; });
+  S.yday = {
+    st, a, n: obs.length,
+    hi: temps.length ? cToF(Math.max(...temps)) : null,
+    lo: temps.length ? cToF(Math.min(...temps)) : null,
+    rain: pv.length ? pv.reduce((s, v) => s + v, 0) : null,
+    gust: vals('windGust').length ? kmhToMph(Math.max(...vals('windGust'))) : null,
+    wind: vals('windSpeed').length ? kmhToMph(Math.max(...vals('windSpeed'))) : null,
+    rh: vals('relativeHumidity').length ? Math.round(Math.min(...vals('relativeHumidity'))) : null,
+    hourly
+  };
+  drawYesterday();
+}
+function drawYesterday() {
+  const Y = S.yday; if (!Y) return;
+  if (!Y.n || Y.hi == null) { $('ydayBody').innerHTML = `<p class="skel">No observations from ${esc(Y.st.name)} for yesterday.</p>${countyLink()}`; return; }
+  const rain = Y.rain == null ? 'not reported' : Y.rain / 25.4 < 0.005 ? 'none' : inches(Y.rain) + ' in';
+  $('ydayNote').textContent = `high ${Y.hi}° · low ${Y.lo}°` + (Y.rain && Y.rain / 25.4 >= 0.005 ? ` · ${inches(Y.rain)} in` : '');
+  const figs = [['High', Y.hi + '°'], ['Low', Y.lo + '°'], ['Rain', rain], ['Peak gust', Y.gust ? Y.gust + ' mph' : 'none'], ['Strongest wind', Y.wind != null ? Y.wind + ' mph' : '—'], ['Lowest humidity', Y.rh != null ? Y.rh + '%' : '—']];
+  let cmp = '';
+  const today = S.daily?.find(p => p.isDaytime && dayKey(p.startTime) === dayKey(Date.now()));
+  if (today) {
+    const diff = today.temperature - Y.hi;
+    cmp = `<p>Today’s forecast high of ${esc(today.temperature)}° is ${Math.abs(diff) <= 1 ? 'about the same as' : Math.abs(diff) + '° ' + (diff > 0 ? 'warmer than' : 'cooler than')} yesterday.</p>`;
+  }
+  const hs = Y.hourly.filter(v => v != null), mn = Math.min(...hs), mx = Math.max(...hs), sp = Math.max(1, mx - mn);
+  const bars = Y.hourly.map((v, i) => `<i title="${esc(hr(Y.a + i * 3600e3))}: ${v == null ? 'no report' : v + '°'}" style="height:${v == null ? 0 : 12 + (v - mn) / sp * 88}%;background:${v == null ? 'transparent' : colorFor(v)}"></i>`).join('');
+  $('ydayBody').innerHTML = `<div class="figs">${figs.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>${cmp}
+    <div class="ybars" aria-label="Yesterday’s hourly temperatures">${bars}</div><div class="yaxis"><span>12am</span><span>6am</span><span>noon</span><span>6pm</span><span>12am</span></div>
+    <p class="stamp">Measured at ${esc(Y.st.name)} (${esc(Y.st.id)}), ${esc(fmt(Y.a + 12 * 3600e3, { weekday: 'long', month: 'short', day: 'numeric' }))}, midnight to midnight.</p>${countyLink()}`;
+}
+function countyLink() {
+  return S.county === 'CAC083' ? `<p class="xlink"><a href="https://files.countyofsb.org/pwd/hydrology/Rainfall%20Reports/rainfallreport.pdf" target="_blank" rel="noopener">Santa Barbara County rainfall report</a> (PDF, county gauges)</p>` : '';
+}
+
+/* ---------- zone text products: surf (SRF) and fire weather (FWF) ---------- */
+function ugcOf(seg) {
+  const lines = seg.split('\n'); let i = lines.findIndex(l => /^[A-Z]{2}[CZ]\d{3}/.test(l));
+  const out = new Set(); if (i < 0) return out;
+  let code = '';
+  for (; i < lines.length; i++) { code += lines[i].trim(); if (/\d{6}-$/.test(lines[i].trim())) break; }
+  let pre = '';
+  const add = (x, y) => { for (let n = +x; n <= +(y || x); n++) out.add(pre + String(n).padStart(3, '0')); };
+  for (const t of code.split('-')) {
+    let m = t.match(/^([A-Z]{2}[CZ])(\d{3})(?:>(\d{3}))?$/);
+    if (m) { pre = m[1]; add(m[2], m[3]); continue; }
+    m = t.match(/^(\d{3})(?:>(\d{3}))?$/);
+    if (m && pre) add(m[1], m[2]);
+  }
+  return out;
+}
+const MONTHS = /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december|christmas|thanksgiving)\b/g;
+const tidy = s => sentence(s).replace(MONTHS, w => w[0].toUpperCase() + w.slice(1)).replace(/\b(am|pm|pst|pdt|mst|mdt|cst|cdt|est|edt|akst|hst|mllw|nws)\b/g, w => w.toUpperCase());
+async function loadZoneProduct(type, office, zone) {
+  const list = await getJSON(`${API}/products/types/${type}/locations/${office}`);
+  const item = (list['@graph'] || [])[0]; if (!item) return null;
+  const prod = await getJSON(`${API}/products/${item.id}`);
+  const text = (prod.productText || '').replace(/\r/g, '');
+  const seg = text.split(/\n\$\$/).find(s => ugcOf(s).has(zone));
+  const disc = (text.match(/\n\.DISCUSSION\.\.\.\s*([\s\S]*?)(?=\n\$\$|\n&&|\n[A-Z]{2}[CZ]\d{3})/) || [])[1];
+  return { item, seg, disc };
+}
+function renderSeg(seg) {
+  const lines = seg.split('\n');
+  let i = lines.findIndex(l => /^[A-Z]{2}[CZ]\d{3}/.test(l));
+  while (i < lines.length && !/\d{6}-\s*$/.test(lines[i].trim())) i++;
+  i++;
+  const names = []; let inc = '';
+  for (; i < lines.length; i++) {
+    const l = lines[i].trim(); if (!l) continue;
+    if (/^\d{3,4} (AM|PM) /.test(l)) { i++; break; }
+    if (/-$/.test(l)) names.push(l.slice(0, -1)); else inc += (inc ? ' ' : '') + l;
+  }
+  const out = [`<p class="zones">${esc(names.join(' · '))}${inc ? '<br>' + esc(inc) : ''}</p>`];
+  let dl = null, para = [];
+  const flushDl = () => { if (dl) out.push('<dl>' + dl.map(r => `<dt${r.sub ? ' class="sub"' : ''}>${esc(r.k)}</dt><dd${r.sub ? ' class="sub"' : ''}>${esc(r.v)}</dd>`).join('') + '</dl>'); dl = null; };
+  const flushP = () => { if (para.length) out.push(`<p>${esc(para.join(' '))}</p>`); para = []; };
+  const body = lines.slice(i);
+  for (let k = 0; k < body.length; k++) {
+    const raw = body[k], l = raw.trim();
+    if (/^&&/.test(l)) break;
+    if (!l) { flushP(); continue; }
+    if (l.startsWith('...')) {
+      let h = l; while (!/\w.*\.\.\.$/.test(h) && k + 1 < body.length && body[k + 1].trim()) h += ' ' + body[++k].trim();
+      flushP(); flushDl(); out.push(`<span class="pill">${esc(tidy(h.replace(/^\.+|\.+$/g, '')))}</span>`); continue;
+    }
+    let m = raw.match(/^\.([A-Z][A-Z0-9 .'\/-]*?)\.\.\.\s*(.*)$/);
+    if (m) { flushP(); flushDl(); out.push(`<h3>${esc(tidy(m[1]))}</h3>`); if (m[2]) para.push(m[2]); continue; }
+    m = raw.match(/^(\s{0,4})(\S.*?)\.{3,}\s*(.*)$/);
+    if (m) { flushP(); dl = dl || []; dl.push({ k: m[2].replace(/\*$/, ''), v: m[3], sub: m[1].length > 0 }); continue; }
+    if (/^\s{5,}/.test(raw) && dl) { dl[dl.length - 1].v += ' ' + l; continue; }
+    flushDl(); para.push(l);
+  }
+  flushP(); flushDl();
+  return out.join('');
+}
+const productLink = (type, office) => `https://forecast.weather.gov/product.php?site=NWS&issuedby=${encodeURIComponent(office)}&product=${type}&format=txt&version=1&glossary=0`;
+
+async function loadSurf(office, zone, g) {
+  const r = await loadZoneProduct('SRF', office, zone);
+  if (g !== S.gen) return;
+  S.srf = r && r.seg ? r : null;
+  drawSurf();
+}
+function drawSurf() {
+  const G = S.grid, rows = [];
+  if (G && (G.primarySwellHeight.length || G.waveHeight.length)) {
+    const start = Math.ceil(Date.now() / 3600e3) * 3600e3;
+    for (let t = start; t < start + 72 * 3600e3; t += 6 * 3600e3) {
+      const w = mToFt(at(G.waveHeight, t)), wp = at(G.wavePeriod, t);
+      const p1 = mToFt(at(G.primarySwellHeight, t)), d1 = at(G.primarySwellDirection, t);
+      const p2 = mToFt(at(G.secondarySwellHeight, t)), d2 = at(G.secondarySwellDirection, t);
+      if (!w && !p1) continue;
+      rows.push(`<tr><td>${esc(weekday(t) + ' ' + hr(t))}</td><td>${w != null ? w + ' ft' : '—'}${wp ? ` <small>${esc(wp)}s</small>` : ''}</td><td>${p1 != null ? `${p1} ft <small>${esc(compass(d1))}</small>` : '—'}</td><td>${p2 ? `${p2} ft <small>${esc(compass(d2))}</small>` : '—'}</td></tr>`);
+    }
+  }
+  if (!rows.length && !S.srf) { $('secSurf').hidden = true; return; }
+  $('secSurf').hidden = false;
+  let html = '';
+  if (rows.length) html += `<div class="scroll"><table class="swell"><thead><tr><th>When</th><th>Waves</th><th>Primary swell</th><th>Secondary swell</th></tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="stamp">Offshore wave and swell forecast from the NWS forecast grid. Swell direction is where it comes from.</p>`;
+  if (S.srf) html += `<div class="prod">${renderSeg(S.srf.seg)}</div><p class="stamp">Surf zone forecast issued ${esc(ago(S.srf.item.issuanceTime))} · <a href="${productLink('SRF', S.office)}" target="_blank" rel="noopener">original text</a></p>`;
+  $('surfBody').innerHTML = html;
+  $('surfNote').textContent = S.srf ? 'surf forecast ' + ago(S.srf.item.issuanceTime) : 'swell forecast';
+}
+
+async function loadFire(office, zone, g) {
+  const r = await loadZoneProduct('FWF', office, zone);
+  if (g !== S.gen) return;
+  if (!r || (!r.seg && !r.disc)) { $('secFire').hidden = true; return; }
+  $('secFire').hidden = false;
+  $('fireNote').textContent = 'issued ' + ago(r.item.issuanceTime);
+  $('fireBody').innerHTML = (r.disc ? `<h3>Discussion</h3><div class="txt">${reflow(r.disc.split('\n'))}</div>` : '') +
+    (r.seg ? `<div class="prod">${renderSeg(r.seg)}</div>` : '') +
+    `<p class="stamp">Fire weather planning forecast · <a href="${productLink('FWF', office)}" target="_blank" rel="noopener">original text</a></p>`;
 }
 
 /* ---------- forecast discussion ---------- */
