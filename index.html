@@ -123,10 +123,10 @@ input::placeholder{color:var(--mute)}
 .mapbar span{color:var(--mute);font-size:14px}
 .leaflet-container{font:13px "Red Hat Text",sans-serif}
 
-.afd details{border-top:1px solid var(--line)}
-.afd details:first-of-type{border-top:0}
-.afd summary{cursor:pointer;padding:12px 2px;font-weight:700;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
-.afd summary span{font-weight:400;color:var(--mute);font-size:14px}
+#afdBody details{border-top:1px solid var(--line)}
+#afdBody details:first-of-type{border-top:0}
+#afdBody summary{cursor:pointer;padding:12px 2px;font-weight:700;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+#afdBody summary span{font-weight:400;color:var(--mute);font-size:14px}
 .afd .txt{max-width:68ch;padding:0 2px 10px}
 .afd .txt p{margin:0 0 12px}
 .afd .txt li{margin:0 0 8px}
@@ -255,6 +255,23 @@ function precipWord(s) {
   if (/snow|flurr/.test(s)) return 'Snow';
   if (/drizzle/.test(s)) return 'Drizzle';
   return 'Rain';
+}
+
+/* ---------- sunrise and sunset (NOAA solar calculator equations) ---------- */
+function sunTimes(y, m, d, lat, lon) {
+  const r = Math.PI / 180, base = Date.UTC(y, m - 1, d);
+  const JD = (base + (12 - lon / 15) * 3600e3) / 864e5 + 2440587.5, T = (JD - 2451545) / 36525;
+  const L0 = (280.46646 + T * (36000.76983 + T * 0.0003032)) % 360, M = 357.52911 + T * (35999.05029 - 0.0001537 * T);
+  const e = 0.016708634 - T * (0.000042037 + 0.0000001267 * T);
+  const C = Math.sin(M * r) * (1.914602 - T * (0.004817 + 0.000014 * T)) + Math.sin(2 * M * r) * (0.019993 - 0.000101 * T) + Math.sin(3 * M * r) * 0.000289;
+  const om = 125.04 - 1934.136 * T, lam = L0 + C - 0.00569 - 0.00478 * Math.sin(om * r);
+  const eps = 23 + (26 + (21.448 - T * (46.815 + T * (0.00059 - T * 0.001813))) / 60) / 60 + 0.00256 * Math.cos(om * r);
+  const dec = Math.asin(Math.sin(eps * r) * Math.sin(lam * r)), yy = Math.tan(eps * r / 2) ** 2;
+  const eq = 4 / r * (yy * Math.sin(2 * L0 * r) - 2 * e * Math.sin(M * r) + 4 * e * yy * Math.sin(M * r) * Math.cos(2 * L0 * r) - 0.5 * yy * yy * Math.sin(4 * L0 * r) - 1.25 * e * e * Math.sin(2 * M * r));
+  const cosH = Math.cos(90.833 * r) / (Math.cos(lat * r) * Math.cos(dec)) - Math.tan(lat * r) * Math.tan(dec);
+  if (cosH > 1) return { polar: 'night' }; if (cosH < -1) return { polar: 'day' };
+  const H = Math.acos(cosH) / r, noon = 720 - 4 * lon - eq;
+  return { rise: new Date(base + (noon - 4 * H) * 6e4), set: new Date(base + (noon + 4 * H) * 6e4) };
 }
 
 /* ---------- places ---------- */
@@ -442,6 +459,13 @@ function drawNow() {
   if (h0) facts.push(['Wind', `${h0.windDirection} ${h0.windSpeed}`]);
   if (o && o.relativeHumidity?.value != null) facts.push(['Humidity', Math.round(o.relativeHumidity.value) + '%']);
   if (S.daily) S.daily.slice(0, 2).forEach(p => facts.push([p.name, p.temperature + '°']));
+  const [mo, dd, yy] = dayKey(Date.now()).split('/').map(Number);
+  const sun = sunTimes(yy, mo, dd, +S.place.lat, +S.place.lon);
+  const clock = t => fmt(t, { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
+  if (sun.rise) {
+    const mins = Math.round((sun.set - sun.rise) / 6e4);
+    facts.push(['Sunrise', clock(sun.rise)], ['Sunset', clock(sun.set)], ['Daylight', Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm']);
+  } else facts.push([sun.polar === 'day' ? 'Sun' : 'No sunrise', sun.polar === 'day' ? 'up all day' : 'today']);
   $('facts').innerHTML = facts.map(([k, v]) => `<span>${esc(k)} <b>${esc(v)}</b></span>`).join('');
   $('stamp').textContent = o ? `Observed ${ago(o.timestamp)} at ${o.station}` : 'From the hourly forecast';
 }
