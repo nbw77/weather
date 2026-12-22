@@ -62,10 +62,21 @@ input::placeholder{color:var(--mute)}
 .now{grid-area:now;padding:4px 0}
 .big{font-size:clamp(84px,20vw,128px);line-height:.9;font-weight:800;letter-spacing:-.03em;margin:0}
 .cond{font-size:clamp(20px,4vw,26px);font-weight:500;margin:6px 0 0;font-family:"Red Hat Display",sans-serif}
-.facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 0;color:var(--mute)}
-#sun,#tides{margin-top:6px}#sun:empty,#tides:empty{display:none}
-#tides>span:first-child{color:var(--ink);font-weight:700}
-.hours .gu{font-size:12px;color:var(--warn);font-weight:700}
+.hilo{margin:6px 0 0;color:var(--mute);font-size:17px}.hilo b{color:var(--ink)}.hilo .sep{margin:0 10px;color:var(--line)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+.cards.three #cAir{grid-column:1/-1}
+.card{background:var(--panel);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
+.card>small{color:var(--mute);font-size:13px}
+.card .v{font:700 22px/1.15 "Red Hat Display",sans-serif}
+.card p{margin:0;color:var(--mute);font-size:14px;line-height:1.4}
+.card .gust{color:var(--warn);font-weight:700}
+.card svg{display:block;width:100%;height:auto;margin:6px 0 2px}
+.wind{display:flex;align-items:center;gap:12px;margin:2px 0}
+.wind svg{width:48px;height:48px;flex:none;margin:0}
+.sunrow{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:var(--mute)}
+.sarc .arc{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:3 5}.sarc .hz{stroke:var(--line);stroke-width:2}.sarc .sun{fill:var(--sun)}
+.tcurve .fill{fill:rgba(79,193,198,.18)}.tcurve .line{fill:none;stroke:var(--teal);stroke-width:2.5}.tcurve .now{stroke:var(--line);stroke-width:1.5}.tcurve .dot{fill:var(--sun);stroke:var(--bg);stroke-width:2}
+.hours .gu{font-size:12px;color:var(--warn);font-weight:700;white-space:nowrap}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 .figs div{background:var(--panel2);border-radius:10px;padding:10px 12px}
 .figs small{display:block;color:var(--mute);font-size:13px}
@@ -87,7 +98,6 @@ input::placeholder{color:var(--mute)}
 .swell td{padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 .swell small{color:var(--mute)}
 .dd em{color:var(--teal);font-style:normal}
-.facts b{color:var(--ink);font-weight:700}
 .rain{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:var(--panel);display:flex;gap:10px;align-items:center}
 .rain i{width:10px;height:10px;border-radius:50%;background:var(--teal);flex:none}
 .rain.dry i{background:var(--sun)}
@@ -100,7 +110,7 @@ input::placeholder{color:var(--mute)}
 
 .strip{grid-area:strip}
 .hours{list-style:none;margin:0;padding:0 0 6px;display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x proximity}
-.hours li{flex:1 0 58px;scroll-snap-align:start;display:grid;justify-items:center;gap:4px;padding:10px 0;border-radius:12px;background:var(--panel)}
+.hours li{flex:1 0 62px;scroll-snap-align:start;display:grid;justify-items:center;align-content:start;gap:4px;padding:10px 0;border-radius:12px;background:var(--panel)}
 .hours .h{font-size:13px;color:var(--mute)}
 .hours .d{color:var(--sun);font-weight:700}
 .hours b{font-size:19px;font-family:"Red Hat Display",sans-serif}
@@ -187,9 +197,8 @@ footer{margin-top:24px;color:var(--mute);font-size:13px}
     <div class="now">
       <p class="big" id="temp">--</p>
       <p class="cond" id="cond">Loading…</p>
-      <div class="facts" id="facts"></div>
-      <div class="facts" id="sun"></div>
-      <div class="facts" id="tides"></div>
+      <p class="hilo" id="hilo"></p>
+      <div class="cards"><div class="card" id="cWind"></div><div class="card" id="cSun"></div><div class="card" id="cAir"></div><div class="card" id="cTide" hidden></div></div>
       <p class="rain" id="rain" hidden><i></i><span></span></p>
       <p class="stamp" id="stamp"></p>
     </div>
@@ -380,10 +389,10 @@ async function load(place) {
   S.place = place; S.hourly = S.daily = S.obs = S.grid = S.dailyRaw = S.tides = S.yday = S.srf = null;
   $('empty').hidden = true; $('main').hidden = false;
   $('place').textContent = place.name || 'Your location';
-  $('temp').textContent = '--'; $('cond').textContent = 'Loading…'; $('facts').innerHTML = ''; $('sun').innerHTML = ''; $('rain').hidden = true; $('stamp').textContent = '';
+  $('temp').textContent = '--'; $('cond').textContent = 'Loading…'; $('hilo').innerHTML = ''; ['cWind', 'cSun', 'cAir', 'cTide'].forEach(i => $(i).innerHTML = ''); $('cTide').hidden = true; $('cTide').parentNode.classList.add('three'); $('rain').hidden = true; $('stamp').textContent = '';
   $('alerts').innerHTML = ''; $('hours12').innerHTML = ''; $('hours48').innerHTML = ''; $('days').innerHTML = '';
   $('afdBody').innerHTML = '<p class="skel">Loading…</p>'; $('afdHead').textContent = ''; $('dailyNote').textContent = ''; $('rain').querySelector('span').textContent = ''; $('afdLineText').textContent = 'Forecast discussion'; $('afdAgo').textContent = ''; $('afdDot').hidden = true;
-  $('tides').innerHTML = ''; $('ydayBody').innerHTML = '<p class="skel">Loading…</p>'; $('ydayNote').textContent = ''; $('secSurf').hidden = true; $('secFire').hidden = true; $('surfBody').innerHTML = ''; $('fireBody').innerHTML = '';
+  $('ydayBody').innerHTML = '<p class="skel">Loading…</p>'; $('ydayNote').textContent = ''; $('secSurf').hidden = true; $('secFire').hidden = true; $('surfBody').innerHTML = ''; $('fireBody').innerHTML = '';
   drawChips();
 
   const lat = (+place.lat).toFixed(4), lon = (+place.lon).toFixed(4);
@@ -493,7 +502,7 @@ function hoursHTML(list) {
     const h = hr(p.startTime), pp = pop(p), sp = mph(p);
     const gu = S.grid ? kmhToMph(at(S.grid.windGust, Date.parse(p.startTime))) : 0;
     const lab = i === 0 ? 'Now' : h === '12am' ? `<span class="d">${esc(weekday(p.startTime))}</span>` : esc(h);
-    return `<li><span class="h">${lab}</span><b>${esc(p.temperature)}°</b><span class="bar" title="${pp}% chance of precipitation"><i style="height:${Math.max(pp, 0)}%"></i></span><span class="pp${pp >= 50 ? ' hi' : ''}">${pp}%</span><span class="w">${esc(p.windDirection)} ${sp}</span>${gu >= sp + 5 ? `<span class="gu" title="Gusts">g${gu}</span>` : ''}</li>`;
+    return `<li><span class="h">${lab}</span><b>${esc(p.temperature)}°</b><span class="bar" title="${pp}% chance of precipitation"><i style="height:${Math.max(pp, 0)}%"></i></span><span class="pp${pp >= 50 ? ' hi' : ''}">${pp}%</span><span class="w">${esc(p.windDirection)} ${sp}</span><span class="gu">${gu >= sp + 5 ? 'gust ' + gu : '&nbsp;'}</span></li>`;
   }).join('');
 }
 
@@ -529,41 +538,71 @@ function drawNow() {
   if (t == null) return;
   $('temp').textContent = t + '°';
   $('cond').textContent = (o && o.textDescription) || h0?.shortForecast || '';
-  const facts = [];
-  if (o) {
-    const feels = cToF(o.windChill?.value ?? o.heatIndex?.value);
-    if (feels != null && Math.abs(feels - t) >= 3) facts.push(['Feels like', feels + '°']);
-  }
+  $('hilo').innerHTML = S.daily ? S.daily.slice(0, 2).map(p => `${esc(p.name)} <b>${esc(p.temperature)}°</b>`).join('<span class="sep">·</span>') : '';
+
+  // Wind card: arrow points where the wind is blowing to.
   if (h0) {
-    facts.push(['Wind', `${h0.windDirection} ${h0.windSpeed}`]);
+    const sp = mph(h0), from = COMPASS.indexOf(h0.windDirection);
+    let gust = '';
     if (S.grid) {
-      const now = Date.now(), sp = mph(h0);
-      const gn = kmhToMph(at(S.grid.windGust, now)), pk = peakOver(S.grid.windGust, now, now + 864e5), pkm = kmhToMph(pk.v);
-      if (gn >= sp + 5 || pkm >= 20) {
-        let v = gn >= sp + 5 ? gn + ' mph' : '';
-        if (pkm >= Math.max(gn, sp) + 5) v += (v ? ', ' : '') + `up to ${pkm} ${v ? '' : 'mph '}around ${when(pk.t)}`;
-        if (v) facts.push(['Gusts', v]);
-      }
+      const now = Date.now(), gn = kmhToMph(at(S.grid.windGust, now)), pk = peakOver(S.grid.windGust, now, now + 864e5), pkm = kmhToMph(pk.v);
+      if (gn >= sp + 5) gust = `<span class="gust">Gusts ${gn} mph</span>`;
+      if (pkm >= Math.max(gn, sp) + 5) gust += (gust ? '<br>' : '') + `Gusts up to ${pkm} around ${esc(when(pk.t))}`;
     }
+    const arrow = from < 0 ? '' : `<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="none" stroke="var(--line)" stroke-width="2"/><g transform="rotate(${from * 22.5 + 180} 22 22)"><path d="M22 37 V15" stroke="var(--teal)" stroke-width="3.5" stroke-linecap="round"/><path d="M22 5 L30 18 L14 18 Z" fill="var(--teal)"/></g></svg>`;
+    $('cWind').innerHTML = `<small>Wind</small><div class="wind">${arrow}<div><b class="v">${sp} mph</b><p>from the ${esc(h0.windDirection)}</p></div></div><p>${gust || 'No strong gusts'}</p>`;
   }
-  if (o && o.relativeHumidity?.value != null) facts.push(['Humidity', Math.round(o.relativeHumidity.value) + '%']);
-  if (S.daily) S.daily.slice(0, 2).forEach(p => facts.push([p.name, p.temperature + '°']));
-  const [mo, dd, yy] = ymd();
-  const sunFacts = [];
-  const sun = sunTimes(yy, mo, dd, +S.place.lat, +S.place.lon);
-  if (sun.rise) {
-    const mins = Math.round((sun.set - sun.rise) / 6e4);
-    sunFacts.push(['Sunrise', clock(sun.rise)], ['Sunset', clock(sun.set)], ['Daylight', Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm']);
-  } else sunFacts.push([sun.polar === 'day' ? 'Sun' : 'No sunrise', sun.polar === 'day' ? 'up all day' : 'today']);
-  const row = list => list.map(([k, v]) => `<span>${esc(k)} <b>${esc(v)}</b></span>`).join('');
-  $('facts').innerHTML = row(facts);
-  $('sun').innerHTML = row(sunFacts);
+
+  // Feels like card
+  const feels = o ? cToF(o.windChill?.value ?? o.heatIndex?.value) : null;
+  const rh = o?.relativeHumidity?.value ?? h0?.relativeHumidity?.value;
+  const dew = cToF(o?.dewpoint?.value ?? h0?.dewpoint?.value);
+  $('cAir').innerHTML = `<small>Feels like</small><b class="v">${feels ?? t}°</b><p>${rh != null ? `Humidity ${Math.round(rh)}%` : ''}${dew != null ? `<br>Dew point ${dew}°` : ''}</p>`;
+
+  drawSun();
   drawStamp();
 }
+
+function drawSun() {
+  const [mo, dd, yy] = ymd(), lat = +S.place.lat, lon = +S.place.lon, now = Date.now();
+  const sun = sunTimes(yy, mo, dd, lat, lon);
+  if (!sun.rise) { $('cSun').innerHTML = `<small>Sun</small><b class="v">${sun.polar === 'day' ? 'Up all day' : 'Down all day'}</b>`; return; }
+  const f = (now - sun.rise) / (sun.set - sun.rise), up = f > 0 && f < 1, mins = Math.round((sun.set - sun.rise) / 6e4);
+  const span = ms => { const m = Math.round(ms / 6e4); return (m >= 60 ? Math.floor(m / 60) + 'h ' : '') + (m % 60) + 'm'; };
+  let main, sub;
+  if (up) { main = `Sets ${clock(sun.set)}`; sub = `in ${span(sun.set - now)}`; }
+  else if (now < sun.rise) { main = `Rises ${clock(sun.rise)}`; sub = `in ${span(sun.rise - now)}`; }
+  else { const nx = sunTimes(yy, mo, dd + 1, lat, lon); main = nx.rise ? `Rises ${clock(nx.rise)}` : 'Down'; sub = 'tomorrow'; }
+  const q = (a, b, c, k) => (1 - k) ** 2 * a + 2 * (1 - k) * k * b + k ** 2 * c;
+  const dot = up ? `<circle class="sun" cx="${q(12, 100, 188, f).toFixed(1)}" cy="${q(58, -36, 58, f).toFixed(1)}" r="7"/>` : '';
+  $('cSun').innerHTML = `<small>Sun</small><b class="v">${esc(main)}</b><p>${esc(sub)} · ${Math.floor(mins / 60)}h ${mins % 60}m of daylight</p>
+    <svg class="sarc" viewBox="0 0 200 66" aria-hidden="true"><line class="hz" x1="0" y1="58" x2="200" y2="58"/><path class="arc" d="M12 58 Q100 -36 188 58"/>${dot}</svg>
+    <div class="sunrow"><span>Rise ${esc(clock(sun.rise))}</span><span>Set ${esc(clock(sun.set))}</span></div>`;
+}
+
+function drawTide() {
+  const T = S.tides, el = $('cTide');
+  if (!T || !T.ev.length) { el.hidden = true; el.parentNode.classList.add('three'); return; }
+  el.hidden = false; el.parentNode.classList.remove('three');
+  const now = Date.now(), t0 = now - 3 * 3600e3, t1 = now + 21 * 3600e3, all = T.all;
+  const hAt = t => { for (let i = 0; i < all.length - 1; i++) { const a = all[i], b = all[i + 1]; if (t >= a.t && t <= b.t) { const k = (t - a.t) / (b.t - a.t); return a.v + (b.v - a.v) * (1 - Math.cos(Math.PI * k)) / 2; } } return null; };
+  const ft = v => v.toFixed(1).replace('-', '−');
+  const pts = []; for (let t = t0; t <= t1; t += 15 * 6e4) { const v = hAt(t); if (v != null) pts.push([t, v]); }
+  const nv = hAt(now), next = T.ev[0], then = T.ev[1];
+  let svg = '';
+  if (pts.length > 2) {
+    const vs = pts.map(p => p[1]), mn = Math.min(...vs), mx = Math.max(...vs), W = 200, H = 60;
+    const X = t => ((t - t0) / (t1 - t0) * W).toFixed(1), Y = v => (H - 6 - (v - mn) / Math.max(0.1, mx - mn) * (H - 16)).toFixed(1);
+    const line = 'M' + pts.map(p => X(p[0]) + ' ' + Y(p[1])).join(' L');
+    svg = `<svg class="tcurve" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="fill" d="${line} L${X(pts[pts.length - 1][0])} ${H} L${X(pts[0][0])} ${H} Z"/><path class="line" d="${line}"/>${nv != null ? `<line class="now" x1="${X(now)}" y1="0" x2="${X(now)}" y2="${H}"/><circle class="dot" cx="${X(now)}" cy="${Y(nv)}" r="5"/>` : ''}</svg>`;
+  }
+  const ev = e => `${e.type === 'H' ? 'High' : 'Low'} ${esc(clock(e.t) + daySuffix(e.t))}, ${ft(e.v)} ft`;
+  el.innerHTML = `<small>Tide at ${esc(T.st.name)}</small><b class="v">${next.type === 'H' ? 'Rising' : 'Falling'}${nv != null ? `, ${ft(nv)} ft` : ''}</b>${svg}<p>${ev(next)}${then ? '<br>' + ev(then) : ''}</p>`;
+}
+
 function drawStamp() {
-  const o = S.obs, bits = [o ? `Observed ${ago(o.timestamp)} at ${o.station}` : 'From the hourly forecast'];
-  if (S.tides?.ev.length) bits.push(`tides for ${S.tides.st.name} (NOAA station ${S.tides.st.id})`);
-  $('stamp').textContent = bits.join(' · ');
+  const o = S.obs;
+  $('stamp').textContent = (o ? `Observed ${ago(o.timestamp)} at ${o.station}` : 'From the hourly forecast') + (S.tides?.ev.length ? ` · tides from NOAA station ${S.tides.st.id}` : '');
 }
 
 /* ---------- forecast grid: gusts, rain and snow amounts, swell ---------- */
@@ -595,8 +634,8 @@ async function loadTides(lat, lon, g) {
   if (g !== S.gen) return;
   const now = Date.now();
   const ev = (d.predictions || []).map(p => ({ t: Date.parse(p.t.replace(' ', 'T') + ':00Z'), v: +p.v, type: p.type })).filter(e => e.t > now).slice(0, 3);
-  S.tides = { st, ev };
-  $('tides').innerHTML = ev.length ? `<span>Tides</span>` + ev.map(e => `<span>${e.type === 'H' ? 'High' : 'Low'} <b>${esc(clock(e.t) + daySuffix(e.t))}</b> ${esc(e.v.toFixed(1).replace('-', '−'))} ft</span>`).join('') : '';
+  S.tides = { st, ev, all: (d.predictions || []).map(p => ({ t: Date.parse(p.t.replace(' ', 'T') + ':00Z'), v: +p.v, type: p.type })) };
+  drawTide();
   drawStamp();
 }
 
