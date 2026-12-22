@@ -41,6 +41,7 @@ input::placeholder{color:var(--mute)}
 .chip button{background:none;border:0;padding:0 12px;height:36px}
 .chip button+button{padding:0 10px 0 4px;color:var(--mute)}
 .chip.on{border-color:var(--teal)}
+@media(max-width:600px){.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-4px;padding:0 4px 2px}.chips::-webkit-scrollbar{display:none}.chip{flex:none}}
 .results{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
 .results button{width:100%;text-align:left;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:8px 12px}
 .msg{color:var(--mute);margin:10px 0 0}
@@ -76,6 +77,10 @@ input::placeholder{color:var(--mute)}
 .sunrow{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:var(--mute)}
 .sarc .arc{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:3 5}.sarc .hz{stroke:var(--line);stroke-width:2}.sarc .sun{fill:var(--sun)}
 .tcurve .fill{fill:rgba(79,193,198,.18)}.tcurve .line{fill:none;stroke:var(--teal);stroke-width:2.5}.tcurve .now{stroke:var(--line);stroke-width:1.5}.tcurve .dot{fill:var(--sun);stroke:var(--bg);stroke-width:2}
+.tcurve{touch-action:pan-y;cursor:crosshair}.tcurve line.probe{stroke:var(--ink);stroke-width:1;stroke-dasharray:2 3}.tcurve circle.probe{fill:var(--ink)}
+#tip{position:fixed;z-index:1000;max-width:min(280px,calc(100vw - 16px));background:var(--ink);color:var(--bg);padding:7px 11px;border-radius:9px;font-size:14px;line-height:1.35;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.hours li.tip-on{outline:2px solid var(--teal);outline-offset:-2px}.ybars i.tip-on{outline:2px solid var(--ink)}.rng.tip-on{outline:2px solid var(--ink);outline-offset:2px}
+.hours li[data-tip],.ybars i{cursor:pointer}
 .hours .gu{font-size:12px;color:var(--warn);font-weight:700;white-space:nowrap}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 .figs div{background:var(--panel2);border-radius:10px;padding:10px 12px}
@@ -502,7 +507,9 @@ function hoursHTML(list) {
     const h = hr(p.startTime), pp = pop(p), sp = mph(p);
     const gu = S.grid ? kmhToMph(at(S.grid.windGust, Date.parse(p.startTime))) : 0;
     const lab = i === 0 ? 'Now' : h === '12am' ? `<span class="d">${esc(weekday(p.startTime))}</span>` : esc(h);
-    return `<li><span class="h">${lab}</span><b>${esc(p.temperature)}°</b><span class="bar" title="${pp}% chance of precipitation"><i style="height:${Math.max(pp, 0)}%"></i></span><span class="pp${pp >= 50 ? ' hi' : ''}">${pp}%</span><span class="w">${esc(p.windDirection)} ${sp}</span><span class="gu">${gu >= sp + 5 ? 'gust ' + gu : '&nbsp;'}</span></li>`;
+    const t0 = Date.parse(p.startTime), q = S.grid ? sumOver(S.grid.quantitativePrecipitation, t0, t0 + 3600e3) : 0;
+    const tipText = `${i === 0 ? 'Now' : weekday(t0) + ' ' + h}: ${p.shortForecast}. ${p.temperature}°, ${pp}% chance of precipitation${q / 25.4 >= 0.01 ? ` (about ${inches(q)} in)` : ''}. Wind ${p.windDirection} ${sp} mph${gu >= sp + 5 ? `, gusts ${gu}` : ''}.`;
+    return `<li data-tip="${esc(tipText)}"><span class="h">${lab}</span><b>${esc(p.temperature)}°</b><span class="bar"><i style="height:${Math.max(pp, 0)}%"></i></span><span class="pp${pp >= 50 ? ' hi' : ''}">${pp}%</span><span class="w">${esc(p.windDirection)} ${sp}</span><span class="gu">${gu >= sp + 5 ? 'gust ' + gu : '&nbsp;'}</span></li>`;
   }).join('');
 }
 
@@ -594,7 +601,8 @@ function drawTide() {
     const vs = pts.map(p => p[1]), mn = Math.min(...vs), mx = Math.max(...vs), W = 200, H = 60;
     const X = t => ((t - t0) / (t1 - t0) * W).toFixed(1), Y = v => (H - 6 - (v - mn) / Math.max(0.1, mx - mn) * (H - 16)).toFixed(1);
     const line = 'M' + pts.map(p => X(p[0]) + ' ' + Y(p[1])).join(' L');
-    svg = `<svg class="tcurve" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="fill" d="${line} L${X(pts[pts.length - 1][0])} ${H} L${X(pts[0][0])} ${H} Z"/><path class="line" d="${line}"/>${nv != null ? `<line class="now" x1="${X(now)}" y1="0" x2="${X(now)}" y2="${H}"/><circle class="dot" cx="${X(now)}" cy="${Y(nv)}" r="5"/>` : ''}</svg>`;
+    svg = `<svg class="tcurve" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="fill" d="${line} L${X(pts[pts.length - 1][0])} ${H} L${X(pts[0][0])} ${H} Z"/><path class="line" d="${line}"/>${nv != null ? `<line class="now" x1="${X(now)}" y1="0" x2="${X(now)}" y2="${H}"/><circle class="dot" cx="${X(now)}" cy="${Y(nv)}" r="5"/>` : ''}<line class="probe" x1="0" y1="0" x2="0" y2="${H}" visibility="hidden"/><circle class="probe" r="4" visibility="hidden"/></svg>`;
+    S.tideScale = { t0, t1, W, hAt, X, Y };
   }
   const ev = e => `${e.type === 'H' ? 'High' : 'Low'} ${esc(clock(e.t) + daySuffix(e.t))}, ${ft(e.v)} ft`;
   el.innerHTML = `<small>Tide at ${esc(T.st.name)}</small><b class="v">${next.type === 'H' ? 'Rising' : 'Falling'}${nv != null ? `, ${ft(nv)} ft` : ''}</b>${svg}<p>${ev(next)}${then ? '<br>' + ev(then) : ''}</p>`;
@@ -663,7 +671,7 @@ function drawDaily() {
     const a = L ?? H, b = H ?? L;
     const left = (a - lo) / span * 100, width = Math.max(4, (b - a) / span * 100);
     const pp = Math.max(pop(r.d), pop(r.n));
-    return `<details class="day"><summary><span class="dn">${esc(first.name)}</span><span class="ds">${esc(first.shortForecast)}</span><span class="dp">${pp >= 10 ? pp + '%' : ''}</span><span class="lo">${L != null ? esc(L) + '°' : ''}</span><span class="rng"><i style="left:${Math.min(left, 96)}%;width:${width}%;background:linear-gradient(90deg,${colorFor(a)},${colorFor(b)})"></i></span><span class="hi">${H != null ? esc(H) + '°' : ''}</span></summary><div class="dd">${[r.d, r.n].filter(Boolean).map(p => `<p><b>${esc(p.name)}.</b> ${esc(p.detailedForecast)}${amount(p)}</p>`).join('')}</div></details>`;
+    return `<details class="day"><summary><span class="dn">${esc(first.name)}</span><span class="ds">${esc(first.shortForecast)}</span><span class="dp">${pp >= 10 ? pp + '%' : ''}</span><span class="lo">${L != null ? esc(L) + '°' : ''}</span><span class="rng" data-tip="${esc((L != null ? 'Low ' + L + '°' : '') + (L != null && H != null ? ' · ' : '') + (H != null ? 'High ' + H + '°' : ''))}"><i style="left:${Math.min(left, 96)}%;width:${width}%;background:linear-gradient(90deg,${colorFor(a)},${colorFor(b)})"></i></span><span class="hi">${H != null ? esc(H) + '°' : ''}</span></summary><div class="dd">${[r.d, r.n].filter(Boolean).map(p => `<p><b>${esc(p.name)}.</b> ${esc(p.detailedForecast)}${amount(p)}</p>`).join('')}</div></details>`;
   }).join('');
   $('dailyNote').textContent = 'issued ' + ago(S.dailyRaw.updateTime || S.dailyRaw.generatedAt);
 }
@@ -721,7 +729,7 @@ function drawYesterday() {
     cmp = `<p>Today’s forecast high of ${esc(today.temperature)}° is ${Math.abs(diff) <= 1 ? 'about the same as' : Math.abs(diff) + '° ' + (diff > 0 ? 'warmer than' : 'cooler than')} yesterday.</p>`;
   }
   const hs = Y.hourly.filter(v => v != null), mn = Math.min(...hs), mx = Math.max(...hs), sp = Math.max(1, mx - mn);
-  const bars = Y.hourly.map((v, i) => `<i title="${esc(hr(Y.a + i * 3600e3))}: ${v == null ? 'no report' : v + '°'}" style="height:${v == null ? 0 : 12 + (v - mn) / sp * 88}%;background:${v == null ? 'transparent' : colorFor(v)}"></i>`).join('');
+  const bars = Y.hourly.map((v, i) => `<i data-tip="${esc(hr(Y.a + i * 3600e3))}: ${v == null ? 'no report' : v + '°'}" style="height:${v == null ? 0 : 12 + (v - mn) / sp * 88}%;background:${v == null ? 'transparent' : colorFor(v)}"></i>`).join('');
   $('ydayBody').innerHTML = `<div class="figs">${figs.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>${cmp}
     <div class="ybars" aria-label="Yesterday’s hourly temperatures">${bars}</div><div class="yaxis"><span>12am</span><span>6am</span><span>noon</span><span>6pm</span><span>12am</span></div>
     <p class="stamp">Measured at ${esc(Y.st.name)} (${esc(Y.st.id)}), ${esc(fmt(Y.a + 12 * 3600e3, { weekday: 'long', month: 'short', day: 'numeric' }))}, midnight to midnight.</p>${countyLink()}`;
@@ -949,6 +957,56 @@ function setPlay(on) {
 }
 $('play').addEventListener('click', () => setPlay(!playing));
 $('secRadar').addEventListener('toggle', () => { if ($('secRadar').open) initMap(); else clearTimeout(timer); });
+
+/* ---------- tooltips: hover with a mouse, tap on a phone ---------- */
+const tip = document.createElement('div'); tip.id = 'tip'; tip.hidden = true; tip.setAttribute('role', 'status'); document.body.appendChild(tip);
+let tipFor = null;
+function showTip(text, x, y) {
+  tip.textContent = text; tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let left = Math.max(8, Math.min(innerWidth - r.width - 8, x - r.width / 2)), top = y - r.height - 14;
+  if (top < 8) top = y + 18;
+  tip.style.left = left + 'px'; tip.style.top = top + 'px';
+}
+function hideTip() { tip.hidden = true; tipFor = null; document.querySelectorAll('.tip-on').forEach(e => e.classList.remove('tip-on')); }
+document.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || e.target.closest('.tcurve')) return;
+  const el = e.target.closest('[data-tip]');
+  if (el) { if (tipFor !== el) { hideTip(); tipFor = el; el.classList.add('tip-on'); } showTip(el.dataset.tip, e.clientX, e.clientY); }
+  else if (tipFor) hideTip();
+});
+document.addEventListener('click', e => {
+  if (e.pointerType === 'mouse') return;
+  const el = e.target.closest('[data-tip]');
+  if (!el || el.closest('summary')) { if (!e.target.closest('.tcurve')) hideTip(); return; }
+  if (tipFor === el) { hideTip(); return; }
+  hideTip(); tipFor = el; el.classList.add('tip-on');
+  const r = el.getBoundingClientRect(); showTip(el.dataset.tip, r.left + r.width / 2, r.top);
+});
+addEventListener('scroll', () => { if (tipFor) hideTip(); }, { passive: true });
+document.querySelectorAll('.hours').forEach(h => h.addEventListener('scroll', () => { if (tipFor) hideTip(); }, { passive: true }));
+
+/* tide curve: slide along it to read the height at any time */
+function probeTide(e) {
+  const svg = e.target.closest('.tcurve'), T = S.tideScale;
+  if (!svg) { const s2 = $('cTide').querySelector('.tcurve'); if (s2 && tipFor === s2) endProbe({ target: s2 }); return; }
+  if (!T) return;
+  const r = svg.getBoundingClientRect(), k = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  const t = T.t0 + k * (T.t1 - T.t0), v = T.hAt(t); if (v == null) return;
+  const [ln, c] = svg.querySelectorAll('.probe'), x = T.X(t), y = T.Y(v);
+  ln.setAttribute('x1', x); ln.setAttribute('x2', x); c.setAttribute('cx', x); c.setAttribute('cy', y);
+  ln.setAttribute('visibility', 'visible'); c.setAttribute('visibility', 'visible');
+  tipFor = svg;
+  showTip(`${clock(t) + daySuffix(t)}: ${v.toFixed(1).replace('-', '−')} ft`, e.clientX, r.top + (+y / 60) * r.height);
+}
+function endProbe(e) {
+  const svg = e.target.closest?.('.tcurve'); if (!svg) return;
+  svg.querySelectorAll('.probe').forEach(p => p.setAttribute('visibility', 'hidden')); hideTip();
+}
+$('cTide').addEventListener('pointermove', probeTide);
+$('cTide').addEventListener('pointerdown', probeTide);
+$('cTide').addEventListener('pointerleave', e => { const svg = $('cTide').querySelector('.tcurve'); if (svg) endProbe({ target: svg }); });
+$('cTide').addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') setTimeout(() => endProbe(e), 1500); });
 
 /* ---------- start ---------- */
 const HOME = { name: 'Santa Barbara, CA', lat: 34.4208, lon: -119.6982 };
