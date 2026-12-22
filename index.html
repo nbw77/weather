@@ -63,6 +63,7 @@ input::placeholder{color:var(--mute)}
 .big{font-size:clamp(84px,20vw,128px);line-height:.9;font-weight:800;letter-spacing:-.03em;margin:0}
 .cond{font-size:clamp(20px,4vw,26px);font-weight:500;margin:6px 0 0;font-family:"Red Hat Display",sans-serif}
 .facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 0;color:var(--mute)}
+#sun{margin-top:6px}#sun:empty{display:none}
 .facts b{color:var(--ink);font-weight:700}
 .rain{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:var(--panel);display:flex;gap:10px;align-items:center}
 .rain i{width:10px;height:10px;border-radius:50%;background:var(--teal);flex:none}
@@ -164,6 +165,7 @@ footer{margin-top:24px;color:var(--mute);font-size:13px}
       <p class="big" id="temp">--</p>
       <p class="cond" id="cond">Loading…</p>
       <div class="facts" id="facts"></div>
+      <div class="facts" id="sun"></div>
       <p class="rain" id="rain" hidden><i></i><span></span></p>
       <p class="stamp" id="stamp"></p>
     </div>
@@ -351,7 +353,7 @@ async function load(place) {
   S.place = place; S.hourly = S.daily = S.obs = null;
   $('empty').hidden = true; $('main').hidden = false;
   $('place').textContent = place.name || 'Your location';
-  $('temp').textContent = '--'; $('cond').textContent = 'Loading…'; $('facts').innerHTML = ''; $('rain').hidden = true; $('stamp').textContent = '';
+  $('temp').textContent = '--'; $('cond').textContent = 'Loading…'; $('facts').innerHTML = ''; $('sun').innerHTML = ''; $('rain').hidden = true; $('stamp').textContent = '';
   $('alerts').innerHTML = ''; $('hours12').innerHTML = ''; $('hours48').innerHTML = ''; $('days').innerHTML = '';
   $('afdBody').innerHTML = '<p class="skel">Loading…</p>'; $('afdHead').textContent = ''; $('dailyNote').textContent = ''; $('rain').querySelector('span').textContent = ''; $('afdLineText').textContent = 'Forecast discussion'; $('afdAgo').textContent = ''; $('afdDot').hidden = true;
   drawChips();
@@ -460,13 +462,16 @@ function drawNow() {
   if (o && o.relativeHumidity?.value != null) facts.push(['Humidity', Math.round(o.relativeHumidity.value) + '%']);
   if (S.daily) S.daily.slice(0, 2).forEach(p => facts.push([p.name, p.temperature + '°']));
   const [mo, dd, yy] = dayKey(Date.now()).split('/').map(Number);
+  const sunFacts = [];
   const sun = sunTimes(yy, mo, dd, +S.place.lat, +S.place.lon);
   const clock = t => fmt(t, { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
   if (sun.rise) {
     const mins = Math.round((sun.set - sun.rise) / 6e4);
-    facts.push(['Sunrise', clock(sun.rise)], ['Sunset', clock(sun.set)], ['Daylight', Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm']);
-  } else facts.push([sun.polar === 'day' ? 'Sun' : 'No sunrise', sun.polar === 'day' ? 'up all day' : 'today']);
-  $('facts').innerHTML = facts.map(([k, v]) => `<span>${esc(k)} <b>${esc(v)}</b></span>`).join('');
+    sunFacts.push(['Sunrise', clock(sun.rise)], ['Sunset', clock(sun.set)], ['Daylight', Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm']);
+  } else sunFacts.push([sun.polar === 'day' ? 'Sun' : 'No sunrise', sun.polar === 'day' ? 'up all day' : 'today']);
+  const row = list => list.map(([k, v]) => `<span>${esc(k)} <b>${esc(v)}</b></span>`).join('');
+  $('facts').innerHTML = row(facts);
+  $('sun').innerHTML = row(sunFacts);
   $('stamp').textContent = o ? `Observed ${ago(o.timestamp)} at ${o.station}` : 'From the hourly forecast';
 }
 
