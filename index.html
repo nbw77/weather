@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Weather">
-<meta name="build" content="20261222015200">
+<meta name="build" content="20261222015735">
 <title>Weather</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -59,8 +59,7 @@ input::placeholder{color:var(--mute)}
 .alert .body{padding:0 14px 12px;white-space:pre-wrap;font-size:15px}
 
 /* glance */
-.glance{display:grid;gap:16px;margin-top:16px;grid-template-columns:minmax(0,1fr);grid-template-areas:"now" "strip" "radar" "afd"}
-@media(min-width:760px){.glance{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"now radar" "strip strip" "afd afd"}}
+.glance{display:grid;gap:16px;margin-top:16px;grid-template-columns:minmax(0,1fr);grid-template-areas:"now" "strip" "afd"}
 .now{grid-area:now;padding:4px 0}
 .big{font-size:clamp(84px,20vw,128px);line-height:.9;font-weight:800;letter-spacing:-.03em;margin:0}
 .cond{font-size:clamp(20px,4vw,26px);font-weight:500;margin:6px 0 0;font-family:"Red Hat Display",sans-serif}
@@ -109,10 +108,11 @@ input::placeholder{color:var(--mute)}
 .rain.dry i{background:var(--sun)}
 .stamp{font-size:13px;color:var(--mute);margin:10px 0 0}
 
-.radar{grid-area:radar;margin:0}
-.radar button{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#000}
-.radar img{display:block;width:100%;aspect-ratio:600/550;object-fit:cover}
-.radar figcaption{font-size:13px;color:var(--mute);margin-top:6px}
+.radar{grid-column:1/-1;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.radar small{color:var(--mute);font-size:13px}
+.rimg{display:block;position:relative;border-radius:10px;overflow:hidden;background:#000;margin-top:4px}
+.rimg img{display:block;width:100%;aspect-ratio:600/550;object-fit:cover}
+@media(min-width:760px){.cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr)}.radar{grid-column:3;grid-row:1/3}.rimg{flex:1;min-height:240px}.rimg img{position:absolute;inset:0;height:100%;aspect-ratio:auto}.cards.three #cAir{grid-column:1/3}}
 
 .strip{grid-area:strip}
 .hours{list-style:none;margin:0;padding:0 0 6px;display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x proximity}
@@ -204,14 +204,10 @@ footer{margin-top:24px;color:var(--mute);font-size:13px}
       <p class="big" id="temp">--</p>
       <p class="cond" id="cond">Loading…</p>
       <p class="hilo" id="hilo"></p>
-      <div class="cards"><div class="card" id="cWind"></div><div class="card" id="cSun"></div><div class="card" id="cAir"></div><div class="card" id="cTide" hidden></div></div>
+      <div class="cards"><div class="card" id="cWind"></div><div class="card" id="cSun"></div><div class="card" id="cAir"></div><div class="card" id="cTide" hidden></div><button type="button" class="card radar" id="radarFig" aria-label="Open the radar map"><small id="radarCap">Radar</small><span class="rimg"><img id="radarImg" alt="Radar loop for this area"></span></button></div>
       <p class="rain" id="rain" hidden><i></i><span></span></p>
       <p class="stamp" id="stamp"></p>
     </div>
-    <figure class="radar" id="radarFig">
-      <button type="button" id="radarBtn" aria-label="Open the radar map"><img id="radarImg" alt="Radar loop for this area"></button>
-      <figcaption id="radarCap">Radar loop. Tap for the full map.</figcaption>
-    </figure>
     <div class="strip"><ol class="hours" id="hours12"></ol></div>
     <button class="afdline" id="afdLine" type="button"><span class="dot" id="afdDot" hidden></span><span class="t" id="afdLineText">Forecast discussion</span><small id="afdAgo"></small></button>
   </section>
@@ -938,11 +934,11 @@ function showRadarLoop() {
   if (!S.radar) { fig.hidden = true; return; }
   fig.hidden = false;
   const bust = Math.floor(Date.now() / 300000);
-  img.onerror = () => { $('radarCap').textContent = 'Radar loop unavailable for ' + S.radar + '. Tap for the map.'; };
-  img.onload = () => { $('radarCap').textContent = 'Radar loop from ' + S.radar + '. Tap for the zoomable map.'; };
+  img.onerror = () => { $('radarCap').textContent = 'Radar loop unavailable for ' + S.radar + ' · tap for the map'; };
+  img.onload = () => { $('radarCap').textContent = 'Radar · ' + S.radar + ' · tap for the zoomable map'; };
   img.src = `https://radar.weather.gov/ridge/standard/${encodeURIComponent(S.radar)}_loop.gif?${bust}`;
 }
-$('radarBtn').addEventListener('click', () => { $('secRadar').open = true; $('secRadar').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+$('radarFig').addEventListener('click', () => { $('secRadar').open = true; $('secRadar').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 
 let map = null, mark = null, frames = [], fi = 0, timer = null, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const OFFS = [60, 50, 40, 30, 20, 10, 0];
