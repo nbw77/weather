@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Weather">
+<meta name="build" content="20261222015200">
 <title>Weather</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -383,8 +384,26 @@ $('gps').addEventListener('click', () => {
     err => say('Location not available (' + err.message + '). Search for a city instead.', true),
     { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
 });
-$('refresh').addEventListener('click', () => S.place && load(S.place));
+$('refresh').addEventListener('click', async () => { if (!(await checkUpdate())) S.place && load(S.place); });
+
+/* Home-screen web apps resume instead of reloading, and GitHub Pages lets them cache for 10 minutes,
+   so compare this page's build stamp with the live one and reload onto the new version when it changes. */
+const BUILD = document.querySelector('meta[name=build]')?.content;
+async function checkUpdate() {
+  try {
+    const r = await fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' });
+    const live = (await r.text()).match(/<meta name="build" content="([^"]+)"/)?.[1];
+    if (live && live !== BUILD && sessionStorage.getItem('updatedTo') !== live) {
+      sessionStorage.setItem('updatedTo', live);
+      location.replace(location.pathname + '?v=' + encodeURIComponent(live));
+      return true;
+    }
+  } catch {}
+  return false;
+}
+checkUpdate();
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) checkUpdate();
   if (!document.hidden && S.place && Date.now() - S.loadedAt > 10 * 60000) load(S.place);
 });
 
